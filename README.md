@@ -1,150 +1,69 @@
-# PratibimbAI - Educational 3D Engine
+# PratibimbAI
 
-<p align="center">
-  <img src="https://img.shields.io/badge/React%20Three%20Fiber-3D%20Engine-blue" />
-  <img src="https://img.shields.io/badge/Flutter-Mobile%20Shell-02569B" />
-  <img src="https://img.shields.io/badge/FastAPI-Backend-009688" />
-  <img src="https://img.shields.io/badge/Gemini%203%20Pro-AI%20Synthesis-4285F4" />
-</p>
+**Interactive 3D lessons in a Flutter app.** PratibimbAI renders a lesson as a 3D model or a scene assembled from simple shapes. A student can rotate the scene to inspect a structure from another angle.
 
-> **Tech Competition Grade** - A seamless pipeline where a Flutter app hosts a local React Three Fiber (R3F) engine, pulling data from a FastAPI server that either finds a GLB or synthesizes a scene via Gemini 1.5 Pro using Compositional Geometry.
+The mobile client sends network and data saver preferences with the question. The renderer runs inside a WebView, so a response can arrive before the engine is ready. The [scene controller](mobile/lib/services/scene_controller.dart) queues commands until the bridge reports readiness.
 
-This is only the Application side Code REPO -- 
-Server Side Github URL - https://github.com/veeresh0804/Sankalp-Pramana
+## Run the renderer first
 
+Use a recent Node.js LTS release and npm at the repository root. The [welcome scene](src/types/schema.ts) is bundled with the renderer. No model API key is needed for this step.
 
-## 🏗️ Architecture
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                        Flutter Mobile App                        │
-│  ┌─────────────────────────────────────────────────────────────┐ │
-│  │              Glassmorphic UI Layer (Rich Dark Theme)        │ │
-│  │  ┌─────────────┐  ┌──────────────────┐  ┌──────────────┐   │ │
-│  │  │ Search Bar  │  │ Scene Info Panel │  │   Sidebar    │   │ │
-│  │  └─────────────┘  └──────────────────┘  └──────────────┘   │ │
-│  └─────────────────────────────────────────────────────────────┘ │
-│  ┌─────────────────────────────────────────────────────────────┐ │
-│  │                 InAppWebView (WebGL Canvas)                  │ │
-│  │  ┌─────────────────────────────────────────────────────────┐ │ │
-│  │  │            React Three Fiber Engine                      │ │ │
-│  │  │  ┌───────────────┐  ┌───────────────┐  ┌──────────────┐ │ │ │
-│  │  │  │ SceneBuilder  │  │ PrimitiveFactory│  │ ModelLoader │ │ │ │
-│  │  │  └───────────────┘  └───────────────┘  └──────────────┘ │ │ │
-│  │  │  ┌───────────────────────────────────────────────────┐  │ │ │
-│  │  │  │            PostProcessing (Bloom, Vignette)        │  │ │ │
-│  │  │  └───────────────────────────────────────────────────┘  │ │ │
-│  │  └─────────────────────────────────────────────────────────┘ │ │
-│  └─────────────────────────────────────────────────────────────┘ │
-└──────────────────────────────────│──────────────────────────────┘
-                                   │ Bridge (postMessage)
-                                   ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                      FastAPI Backend                             │
-│  ┌─────────────────────┐    ┌─────────────────────────────────┐ │
-│  │   SearchService     │    │       SynthesisService          │ │
-│  │   (Sketchfab API)   │    │   (Gemini 3 Pro Integration)  │ │
-│  └─────────────────────┘    └─────────────────────────────────┘ │
-│                                         │                        │
-│                     Compositional Geometry Prompting             │
-└─────────────────────────────────────────────────────────────────┘
+```sh
+npm ci
+npm run dev
 ```
 
-## 📁 Project Structure
+Open the URL printed by Vite. Run `npm run build` to package the renderer as `dist/index.html`. The [Vite configuration](vite.config.ts) inlines the scripts and styles for the mobile WebView.
 
-```
-pratibimb-ai/
-├── src/                          # React Three Fiber Engine
-│   ├── App.tsx                   # Main React entry point
-│   ├── components/
-│   │   ├── UniversalScene.tsx    # Canvas wrapper with post-processing
-│   │   ├── SceneBuilder.tsx      # Parses JSON → 3D components
-│   │   ├── PrimitiveFactory.tsx  # Maps primitives to R3F meshes
-│   │   └── ModelLoader.tsx       # GLTF/GLB loader with useGLTF
-│   ├── hooks/
-│   │   └── useBridge.ts          # Flutter ↔ React communication
-│   ├── store/
-│   │   └── sceneStore.ts         # Zustand state management
-│   └── types/
-│       └── schema.ts             # TypeScript interfaces
-│
-├── backend/                      # FastAPI Backend
-│   ├── main.py                   # API endpoints
-│   ├── models.py                 # Pydantic v2 models
-│   ├── services.py               # Search & Synthesis services
-│   └── requirements.txt          # Python dependencies
-│
-├── mobile/                       # Flutter Mobile App
-│   ├── lib/
-│   │   └── main.dart             # Complete Flutter UI
-│   └── pubspec.yaml              # Flutter dependencies
-│
-├── index.html                    # HTML entry with premium CSS
-├── package.json                  # React dependencies
-└── README.md                     # This file
+## Trace a lesson through the app
+
+```mermaid
+flowchart TD
+  A[Question and connection preferences] --> B[Visualization API]
+  B --> C[GLB model URL]
+  B --> D[Procedural scene]
+  C --> E[Flutter command queue]
+  D --> E
+  E -->|Bridge ready| F[WebView]
+  F --> G[React Three Fiber scene]
 ```
 
-## 🚀 Getting Started
+| Step | Source |
+| --- | --- |
+| Read connection settings and submit a request | [Processing screen](mobile/lib/screens/processing_screen.dart) and [HTTP client](mobile/lib/services/api_service.dart) |
+| Decode the model or scene response | [Result model](mobile/lib/models/visualize_result.dart) |
+| Queue commands and check the required scene fields | [Scene controller](mobile/lib/services/scene_controller.dart) |
+| Receive messages and draw the scene | [Web bridge](src/hooks/useBridge.ts) and [renderer](src/components/UniversalScene.tsx) |
 
-### Prerequisites
+### Android build
 
-- Node.js 18+ and npm
-- Python 3.9+
-- Flutter 3.0+
-- Google API Key (for Gemini 1.5 Pro)
+With Flutter and the Android toolchain installed, build the renderer first. From the project root in a POSIX shell, copy its output to the path loaded by the [Flutter app](mobile/lib/main.dart).
 
-### 1. Build the React Engine
-
-```bash
-# Install dependencies
-npm install
-
-# Build for production
-npm run build
-
-# Output: dist/ folder
-```
-
-### 2. Run the FastAPI Backend
-
-```bash
-cd backend
-
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Set Gemini API key (optional - uses fallback if not set)
-export GOOGLE_API_KEY="your-api-key-here"
-
-# Run server
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
-```
-
-### 3. Build Flutter APK
-
-```bash
+```sh
+mkdir -p mobile/assets/www
+cp dist/index.html mobile/assets/www/index.html
 cd mobile
-
-# Copy built engine to assets
-mkdir -p assets/www
-cp -r ../dist/* assets/www/
-
-# Get dependencies
 flutter pub get
-
-# Build release APK
 flutter build apk --release
-
-# Output: build/app/outputs/flutter-apk/app-release.apk
 ```
 
-## 📐 Core Data Schema (The Contract)
+### API integration
 
-All components adhere to this JSON schema:
+The Flutter client sends requests to `/visualize` on its configured service. The [Python example](backend/main.py) in this repository exposes `/v1/visualize`. To use another server, check the base URL, route and response fields in the HTTP client and result model first.
+
+Run the example on its own in an isolated Python environment from the repository root.
+
+```sh
+cd backend
+python -m pip install -r requirements.txt
+python -m uvicorn main:app --reload
+```
+
+Open [the API documentation](http://localhost:8000/docs) to inspect the routes. The optional Google model integration reads `GOOGLE_API_KEY` from the server environment.
+
+## Scene blueprint
+
+The [TypeScript definitions](src/types/schema.ts) describe the scene format. A sphere can represent a planet, a ring can mark an orbit, and a set of cylinders can connect atoms. The example below illustrates the shape of the data. Replace the placeholder asset URL and choose a concrete light type before rendering.
 
 ```json
 {
@@ -218,7 +137,7 @@ All components adhere to this JSON schema:
 | `octahedron` | `[radius, detail]` |
 | `tetrahedron` | `[radius, detail]` |
 
-## 🎨 Compositional Geometry Examples
+## Geometry examples
 
 Build complex objects from simple primitives:
 
@@ -231,7 +150,7 @@ Build complex objects from simple primitives:
 | **Atom** | 1 sphere (nucleus) + 3 torus rings (orbits) + spheres (electrons) |
 | **Robot** | Boxes (body, head) + spheres (eyes, joints) + cylinders (limbs) |
 
-## 🌐 API Endpoints
+## Example API routes
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
@@ -241,7 +160,7 @@ Build complex objects from simple primitives:
 | `/v1/demo/{name}` | GET | Get pre-built demo scenes |
 | `/v1/validate` | POST | Validate a blueprint |
 
-### Example: Generate a Scene
+### Request a scene
 
 ```bash
 curl -X POST http://localhost:8000/v1/visualize \
@@ -249,62 +168,6 @@ curl -X POST http://localhost:8000/v1/visualize \
   -d '{"query": "a glowing crystal heart", "style": "stylized", "complexity": "medium"}'
 ```
 
-## 🎯 Competition-Level Features
+## License
 
-1. **AI-Powered Synthesis** - Gemini 1.5 Pro with compositional geometry prompting
-2. **Premium Visual Effects** - Bloom, Vignette, Contact Shadows
-3. **Glassmorphic UI** - Apple-style backdrop blur aesthetic
-4. **Rich Dark Theme** - Deep Coffee, Gold, Neon Indigo palette
-5. **60fps Mobile Performance** - Optimized WebGL rendering
-6. **Bidirectional Bridge** - Seamless Flutter ↔ React communication
-7. **Offline Fallback** - Rule-based synthesis when API unavailable
-8. **Modular Architecture** - Ready for local LLM integration (Gemma/Qwen)
-
-## 🔧 Configuration
-
-### Environment Variables
-
-```bash
-# Backend
-GOOGLE_API_KEY=your-gemini-api-key
-PORT=8000
-
-# Flutter (in main.dart)
-apiBaseUrl=http://your-server:8000
-```
-
-### Adding Local LLM Support
-
-The architecture is designed for easy LLM swapping:
-
-```python
-# backend/services.py
-
-class LocalLLMService:
-    def __init__(self, model_path: str):
-        # Load Gemma, Qwen, or other local model
-        self.model = load_model(model_path)
-    
-    async def synthesize(self, prompt: str) -> SceneBlueprint:
-        # Same interface as Gemini
-        response = self.model.generate(SYSTEM_PROMPT + prompt)
-        return parse_blueprint(response)
-```
-
-## 📱 Mobile Controls
-
-- **Single finger drag** → Rotate camera
-- **Pinch** → Zoom in/out  
-- **Two finger drag** → Pan camera
-- **Tap sidebar** → Load demo scenes
-- **Search bar** → Generate AI scenes
-
-## 📄 License
-
-MIT License - Built for educational purposes.
-
----
-
-<p align="center">
-  <strong>PratibimbAI</strong> - Where Education Meets Immersive 3D
-</p>
+MIT License. Built for educational purposes.
